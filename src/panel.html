@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>wheres-focus</title>
+<link rel="icon" href="data:,">
+<style>
+:root { --ink: #14213d; --paper: #fff; --good: #0b4fb3; --bad: #b3002d; color-scheme: light; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; color: var(--ink); background: var(--paper); font: 1.0625rem/1.55 Verdana, "DejaVu Sans", Geneva, sans-serif; }
+main { max-width: 72rem; margin: 0 auto; padding: 3.5rem 1.5rem 4rem; }
+h1 { max-width: 22ch; margin: 0 0 .75rem; font-size: clamp(1.9rem, 5vw, 3.1rem); line-height: 1.12; letter-spacing: -.02em; }
+h2 { margin: 0 0 .25rem; font-size: 1.5rem; line-height: 1.25; }
+p { max-width: 65ch; margin: 0 0 .9rem; }
+form { margin-top: 2rem; }
+.address { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem 1rem; }
+.address label { grid-column: 1 / -1; font-weight: 700; }
+input[type="text"] { width: 100%; padding: .7rem .8rem; font: inherit; color: inherit; background: var(--paper); border: 2px solid var(--ink); border-radius: 0; }
+button { padding: .7rem 1.6rem; font: inherit; font-weight: 700; color: var(--paper); background: var(--ink); border: 2px solid var(--ink); cursor: pointer; }
+fieldset { display: flex; flex-wrap: wrap; gap: .5rem 1.75rem; margin: 1.25rem 0; padding: 0; border: 0; }
+legend { float: left; padding: 0; margin-right: 1.75rem; font-weight: 700; }
+fieldset label { display: flex; align-items: center; gap: .5rem; }
+input[type="radio"] { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--good); }
+a { color: var(--good); text-underline-offset: .2em; }
+summary { padding: .25rem 0; cursor: pointer; }
+details label { display: block; margin: .5rem 0; }
+details input { max-width: 30rem; }
+:focus-visible { outline: 3px solid var(--good); outline-offset: 3px; }
+section { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 2px solid var(--ink); }
+.live { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 1rem 2rem; }
+.live > div:first-child { grid-column: 1 / -1; }
+progress { display: block; width: 100%; height: .75rem; margin-top: .75rem; accent-color: var(--good); }
+.screen { position: relative; align-self: start; justify-self: start; overflow: hidden; border: 1px solid var(--ink); }
+.screen img { display: block; max-width: 100%; max-height: 75vh; }
+.mark { position: absolute; outline: 3px solid var(--good); outline-offset: 3px; box-shadow: 0 0 0 3px #fff; }
+.mark.bad { outline: 3px dashed var(--bad); box-shadow: 0 0 0 7px #fff; }
+ol { max-height: 60vh; margin: 0; padding: 0 0 0 .25rem; overflow-y: auto; list-style: none; }
+ol li { padding: .3rem 0; overflow-wrap: anywhere; }
+ol li.bad { color: var(--bad); font-weight: 700; }
+form button { min-width: 7.5rem; }
+iframe { display: block; width: 100%; border: 0; }
+.wide { max-width: none; }
+@media (max-width: 48rem) { .live, .address { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+<h1>Can people use your page with a keyboard?</h1>
+<p>wheres-focus presses Tab through the page and shows where focus gets lost. Everything runs on this computer.</p>
+
+<form>
+<div class="address">
+<label for="target">Address of the page</label>
+<input id="target" name="target" type="text" required autocomplete="url" spellcheck="false" autocapitalize="none">
+<button>Check</button>
+</div>
+<fieldset>
+<legend>Window</legend>
+<label><input type="radio" name="viewport" value="1280x800" checked> Desktop</label>
+<label><input type="radio" name="viewport" value="390x844"> Phone</label>
+<label><input type="radio" name="viewport" value="320x256"> Zoomed to 400%</label>
+</fieldset>
+<details>
+<summary>Click something first</summary>
+<label for="click">CSS selector or text of the button, such as <code>text=Menu</code></label>
+<input id="click" name="click" type="text" spellcheck="false" autocapitalize="none">
+</details>
+</form>
+
+<section class="live" hidden>
+<div>
+<h2 id="step" role="status"></h2>
+<p id="detail"></p>
+<progress aria-labelledby="step"></progress>
+</div>
+<div class="screen"><img alt="The page as wheres-focus sees it now"><span class="mark"></span></div>
+<ol tabindex="0" aria-label="Elements reached so far"></ol>
+</section>
+
+<section class="result" hidden>
+<h2 tabindex="-1"></h2>
+<p></p>
+<p><a href="/report" download="wheres-focus.html">Save the report</a></p>
+</section>
+</main>
+<iframe title="Report" hidden></iframe>
+
+<script>
+const form = document.querySelector('form');
+const button = form.querySelector('button');
+const live = document.querySelector('.live');
+const result = document.querySelector('.result');
+const progress = document.querySelector('progress');
+const picture = document.querySelector('.screen img');
+const mark = document.querySelector('.mark');
+const list = document.querySelector('ol');
+const report = document.querySelector('iframe');
+const STEPS = {
+  Tab: 'Walking forward with Tab',
+  'Shift+Tab': 'Walking back with Shift+Tab',
+  compare: 'Comparing each element with and without focus',
+};
+let controller = null;
+let viewport = null;
+
+form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (controller) {
+    controller.abort();
+    return;
+  }
+  const { target, click, viewport: size } = Object.fromEntries(new FormData(form));
+  const [width, height] = size.split('x').map(Number);
+  viewport = { width, height };
+  controller = new AbortController();
+  start();
+  try {
+    const response = await fetch('/check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ target: target.trim(), click: click.trim(), viewport }),
+      signal: controller.signal,
+    });
+    await readLines(response.body, (message) => {
+      if (message.step === 'done') finish(message);
+      else if (message.step === 'failed') end('The page could not be checked', message.message);
+      else showProgress(message);
+    });
+  } catch (error) {
+    if (controller.signal.aborted) end('Stopped', 'Nothing was saved.');
+    else end('wheres-focus is not running', 'Start it again in the terminal.');
+  }
+  controller = null;
+  button.textContent = 'Check';
+});
+
+async function readLines(stream, onMessage) {
+  const reader = stream.pipeThrough(new TextDecoderStream()).getReader();
+  let rest = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    const lines = (rest + value).split('\n');
+    rest = lines.pop();
+    for (const line of lines) onMessage(JSON.parse(line));
+  }
+}
+
+function start() {
+  button.textContent = 'Stop';
+  result.hidden = true;
+  report.hidden = true;
+  live.hidden = false;
+  document.querySelector('.screen').hidden = true;
+  list.replaceChildren();
+  progress.removeAttribute('value');
+  document.querySelector('#step').textContent = 'Opening the page';
+  document.querySelector('#detail').textContent = '';
+}
+
+function showProgress({ step, isRetest, number, total, name, box, frame, isCovered, found }) {
+  const title = isRetest ? `Testing the fix. ${STEPS[step]}` : STEPS[step];
+  const heading = document.querySelector('#step');
+  if (heading.textContent !== title) {
+    heading.textContent = title;
+    list.replaceChildren();
+  }
+  if (total) {
+    progress.max = total;
+    progress.value = number;
+  } else {
+    progress.removeAttribute('value');
+  }
+  const problems = `${found} ${found === 1 ? 'problem' : 'problems'} so far`;
+  document.querySelector('#detail').textContent = `Element ${number}${total ? ` of ${total}` : ''}, ${problems}`;
+  if (!frame) return;
+
+  document.querySelector('.screen').hidden = false;
+  picture.src = `data:image/jpeg;base64,${frame}`;
+  mark.hidden = !box;
+  if (box) {
+    mark.classList.toggle('bad', isCovered);
+    mark.style.left = `${(100 * box.x) / viewport.width}%`;
+    mark.style.top = `${(100 * box.y) / viewport.height}%`;
+    mark.style.width = `${(100 * box.width) / viewport.width}%`;
+    mark.style.height = `${(100 * box.height) / viewport.height}%`;
+  }
+  const item = document.createElement('li');
+  item.textContent = `${number} ${name}${isCovered ? ', covered' : ''}`;
+  item.classList.toggle('bad', isCovered);
+  list.append(item);
+  list.scrollTop = list.scrollHeight;
+}
+
+function end(title, text) {
+  live.hidden = true;
+  result.hidden = false;
+  result.querySelector('h2').textContent = title;
+  result.querySelector('p').textContent = text;
+  result.querySelector('a').hidden = true;
+  result.querySelector('h2').focus();
+}
+
+function finish({ found }) {
+  end('Done', found ? 'The full report is below.' : 'Nothing found in what wheres-focus checks. The full report is below.');
+  result.querySelector('a').hidden = false;
+  report.hidden = false;
+  report.src = '/report';
+}
+
+report.addEventListener('load', () => {
+  const { documentElement } = report.contentDocument;
+  new ResizeObserver(() => { report.style.height = `${documentElement.scrollHeight}px`; }).observe(report.contentDocument.body);
+});
+</script>
+</body>
+</html>

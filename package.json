@@ -1,0 +1,20 @@
+{
+  "name": "wheres-focus",
+  "version": "0.1.0",
+  "description": "Finds where keyboard users lose focus on a web page, and tries the CSS fix on the live page before suggesting it.",
+  "keywords": ["accessibility", "a11y", "wcag", "wcag-2.2", "keyboard", "focus", "focus-visible", "playwright", "testing", "cli"],
+  "homepage": "https://github.com/davidburdelak/wheres-focus#readme",
+  "bugs": "https://github.com/davidburdelak/wheres-focus/issues",
+  "repository": { "type": "git", "url": "git+https://github.com/davidburdelak/wheres-focus.git" },
+  "license": "MIT",
+  "author": "David Burdelak <contact@davidburdelak.pl> (https://davidburdelak.pl)",
+  "type": "module",
+  "exports": { ".": { "types": "./index.d.ts", "default": "./src/index.js" } },
+  "types": "./index.d.ts",
+  "bin": { "wheres-focus": "bin/wheres-focus.js" },
+  "files": ["bin", "src", "index.d.ts"],
+  "engines": { "node": ">=20.17" },
+  "scripts": { "test": "node --test test/*.test.js" },
+  "dependencies": { "playwright": "^1.63.0", "pngjs": "^7.0.0" },
+  "devDependencies": { "axe-core": "^4.14.0" }
+}

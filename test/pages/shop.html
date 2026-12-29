@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Harbour Coffee</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:17px/1.5 Georgia,serif;color:#23180f;background:#fff}
+header{position:sticky;top:0;height:92px;background:#2f4538;color:#fff;display:flex;align-items:center;gap:32px;padding:0 48px;z-index:5}
+header strong{font-size:24px;margin-right:auto}header a{color:#fff}
+main{max-width:1080px;margin:auto;padding:48px}h1{font-size:44px;line-height:1.1;margin:0 0 32px}
+ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:40px 28px}
+li div{height:190px;background:#c8a47e}li:nth-child(3n+2) div{background:#6d4a30}li:nth-child(3n) div{background:#a9b8a4}
+h2{font-size:20px;margin:12px 0 2px}p{margin:0 0 10px}
+button{font:inherit;padding:8px 18px;border:0;background:#2f4538;color:#fff}
+main a{color:#2f4538}
+.quiet{outline:none}
+.cookies{position:fixed;left:0;right:0;bottom:0;background:#f0e4d3;padding:26px 48px;display:flex;gap:24px;align-items:center}
+.cookies p{margin:0 auto 0 0}
+</style></head><body>
+<header><strong>Harbour Coffee</strong><a href="#beans">Beans</a><a href="#gear">Gear</a><a href="#cart" class="quiet">Cart</a></header>
+<main><h1>Roasted on Tuesday, posted on Wednesday</h1><ul id="list"></ul></main>
+<div class="cookies"><p>We use cookies to remember your cart.</p><button>Accept</button><button>Decline</button></div>
+<script>
+const beans=['Kochere','Huila','Yirgacheffe','Antigua','Nyeri','Sidamo','Cerrado','Tarrazú','Gayo','Sumatra','Kivu','Boquete'];
+document.querySelector('#list').innerHTML=beans.map(n=>`<li><div></div><h2><a href="#${n}">${n}</a></h2><p>250 g, whole bean</p><button>Add ${n} to cart</button></li>`).join('');
+</script></body></html>
